@@ -45,12 +45,13 @@ The kit manages the service's lifecycle and reports whether it is installed, ena
 - **A service that must wait for something at boot,** such as a network address, needs `Restart.NoStartLimit`. A user unit can't depend on the system's network units.
 - **Linger is reported, never switched on.** Without it, a systemd user service stops when the user's last session ends, and doesn't start at boot. `loginctl enable-linger` turns it on, for the whole account.
 - **On macOS** an agent runs while the user is logged in at the Mac, and can't be installed over ssh alone.
+- **On macOS, a reinstall or stop waits for the old process to go,** up to the stop timeout plus a margin: launchd takes no new plist for a job that is still stopping. An install, start or restart that fails with the service left off says so, and gives the `launchctl` command that starts it.
 
 `servicekittest` has a fake command runner for an application's own tests.
 
 ## Tested on
 
-The suite installs, restarts, crashes and uninstalls a real service under systemd in a container. launchd is covered by the rendered plists and the commands issued, not by a run on a Mac.
+The suite installs, restarts, crashes and uninstalls a real service under systemd in a container. launchd is covered by the rendered plists and the commands issued, and by `e2e/macos/reinstall.sh`, which a person runs on a Mac: it reinstalls a throwaway agent over its running self 20 times and fails if any reinstall left it off.
 
 `CONTRIBUTING.md` covers the tests and checks.
 

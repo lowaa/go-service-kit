@@ -76,3 +76,12 @@ func xmlText(v string) (string, error) {
 	}
 	return b.String(), nil
 }
+
+// shellQuote is v as one word for a POSIX shell, for a command the user is
+// told to run.
+func shellQuote(v string) string {
+	if v != "" && strings.Trim(v, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-+:@=,") == "" {
+		return v
+	}
+	return "'" + strings.ReplaceAll(v, "'", `'\''`) + "'"
+}

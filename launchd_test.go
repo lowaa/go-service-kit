@@ -216,7 +216,7 @@ func TestLaunchdAFailedStartSaysItIsNotRunning(t *testing.T) {
 		{"start bootstraps", notLoaded, "launchctl bootstrap gui/1000 PLIST", startOf, "launchctl bootstrap gui/1000 PLIST"},
 		{"restart bootstraps", notLoaded, "launchctl bootstrap gui/1000 PLIST", restartOf, "launchctl bootstrap gui/1000 PLIST"},
 		{"restart kills and starts", running, "launchctl kickstart -k " + job, restartOf, "launchctl kickstart " + job},
-		{"start of a loaded job", running, "launchctl kickstart " + job, startOf, ""},
+		{"start of a loaded job", &servicekit.Result{Stdout: "x = {\n\tstate = not running\n}\n"}, "launchctl kickstart " + job, startOf, "launchctl kickstart " + job},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -225,10 +225,6 @@ func TestLaunchdAFailedStartSaysItIsNotRunning(t *testing.T) {
 			f.runner.Answer(withPlist(tc.fail, f), ioError)
 			err := tc.op(f.mgr)(t.Context())
 			require.ErrorContains(t, err, "Input/output error")
-			if tc.start == "" {
-				assert.NotContains(t, err.Error(), "not running")
-				return
-			}
 			assert.ErrorContains(t, err, "the service is not running; start it with `"+withPlist(tc.start, f)+"`")
 			assert.Zero(t, f.clock.Elapsed(), "only a bootstrap after a bootout is retried")
 		})

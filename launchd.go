@@ -138,12 +138,10 @@ func (l *launchd) kickstart(ctx context.Context, flags ...string) error {
 		return nil
 	}
 	args := append(append([]string{"kickstart"}, flags...), l.target())
+	// A plain kickstart of a running job does nothing, and -k kills it
+	// first, so a failed one has left the job off.
 	if _, err := l.cmd.must(ctx, "launchctl", args...); err != nil {
-		// -k kills the job before it starts it again.
-		if len(flags) > 0 {
-			return l.notRunning(err, "launchctl kickstart "+l.target())
-		}
-		return err
+		return l.notRunning(err, "launchctl kickstart "+l.target())
 	}
 	return nil
 }

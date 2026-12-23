@@ -1,0 +1,21 @@
+# Written by go-service-kit. Reinstall the service rather than editing this
+# file, which the next install replaces.
+[Unit]
+Description=Acme Notes: sync daemon
+
+[Service]
+Type=exec
+ExecStart="/home/ada/go/bin/acme-notes" "daemon"
+WorkingDirectory=/home/ada
+Environment="XDG_CONFIG_HOME=/home/ada/.config"
+Environment="PATH=/home/ada/go/bin:/usr/bin:/bin"
+RuntimeDirectory=acme-notes
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+Restart=on-failure
+RestartSec=5000ms
+KillMode=mixed
+TimeoutStopSec=65s
+
+[Install]
+WantedBy=default.target

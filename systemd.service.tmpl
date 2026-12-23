@@ -1,0 +1,32 @@
+# Written by go-service-kit. Reinstall the service rather than editing this
+# file, which the next install replaces.
+[Unit]
+Description={{specifiers .Description}}
+{{- if .Restart.NoStartLimit}}
+StartLimitIntervalSec=0
+{{- end}}
+
+[Service]
+Type=exec
+ExecStart={{execPath .Binary}}{{range .Args}} {{execArg .}}{{end}}
+WorkingDirectory={{specifiers .WorkingDir}}
+{{- range .Env}}
+Environment={{envAssign .}}
+{{- end}}
+{{- with .Systemd.RuntimeDirectory}}
+RuntimeDirectory={{.}}
+RuntimeDirectoryMode=0700
+{{- end}}
+{{- if .Systemd.PreserveRuntimeDirectory}}
+RuntimeDirectoryPreserve=yes
+{{- end}}
+Restart={{.Restart.When}}
+RestartSec={{millis .Restart.Delay}}ms
+KillMode={{.Systemd.KillMode}}
+TimeoutStopSec={{seconds .StopTimeout}}s
+{{- range .Systemd.Settings}}
+{{.Name}}={{.Value}}
+{{- end}}
+
+[Install]
+WantedBy=default.target

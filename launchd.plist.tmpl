@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Written by go-service-kit. Reinstall the service rather than editing this
+     file, which the next install replaces. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>{{xml .Launchd.Label}}</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>{{xml .Binary}}</string>
+{{- range .Args}}
+		<string>{{xml .}}</string>
+{{- end}}
+	</array>
+{{- if .Env}}
+	<key>EnvironmentVariables</key>
+	<dict>
+{{- range .Env}}
+		<key>{{xml .Name}}</key>
+		<string>{{xml .Value}}</string>
+{{- end}}
+	</dict>
+{{- end}}
+	<key>WorkingDirectory</key>
+	<string>{{xml .WorkingDir}}</string>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+{{- if eq .Restart.When "always"}}
+	<true/>
+{{- else if eq .Restart.When "no"}}
+	<false/>
+{{- else}}
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+{{- end}}
+{{- if .Restart.Delay}}
+	<key>ThrottleInterval</key>
+	<integer>{{seconds .Restart.Delay}}</integer>
+{{- end}}
+	<key>ExitTimeOut</key>
+	<integer>{{seconds .StopTimeout}}</integer>
+	<key>StandardOutPath</key>
+	<string>{{xml .Launchd.LogFile}}</string>
+	<key>StandardErrorPath</key>
+	<string>{{xml .Launchd.LogFile}}</string>
+</dict>
+</plist>

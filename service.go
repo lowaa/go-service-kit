@@ -45,7 +45,8 @@ type Service struct {
 	WorkingDir string
 	// StopTimeout is how long the service manager waits after SIGTERM
 	// before it kills, rounded up to a second. Set it above the
-	// application's own worst-case shutdown. DefaultStopTimeout when zero.
+	// application's own worst-case shutdown. At most a day, and
+	// DefaultStopTimeout when zero.
 	StopTimeout time.Duration
 	Restart     RestartPolicy
 	// Systemd is used only on Linux, and Launchd only on macOS.
@@ -81,7 +82,7 @@ type RestartPolicy struct {
 	// Delay is the wait before a restart: DefaultRestartDelay when zero.
 	// launchd has no such wait, only a least time between two starts, so
 	// there it is that, rounded up to a second, and launchd's own (10s)
-	// when zero.
+	// when zero. At most a day.
 	Delay time.Duration
 	// NoStartLimit keeps systemd trying for ever, for a service that can't
 	// start until something else is there, such as a network address at

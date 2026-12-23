@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -17,6 +18,10 @@ var (
 	envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	settingPattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*$`)
 )
+
+// maxWait is the longest stop timeout or restart delay: far past any sane one,
+// and far short of overflowing when a margin is added.
+const maxWait = 24 * time.Hour
 
 // ownSettings are the [Service] settings the kit writes, or whose value it
 // reports, with the ones that change the same thing by another name.
@@ -44,8 +49,8 @@ func (s *Service) check(goos string) error {
 	if err := s.checkEnv(); err != nil {
 		return err
 	}
-	if s.StopTimeout < 0 || s.Restart.Delay < 0 {
-		return errors.New("servicekit: a stop timeout or restart delay can't be negative")
+	if s.StopTimeout < 0 || s.Restart.Delay < 0 || s.StopTimeout > maxWait || s.Restart.Delay > maxWait {
+		return fmt.Errorf("servicekit: a stop timeout or restart delay must be from 0 to %s", maxWait)
 	}
 	switch s.Restart.When {
 	case RestartOnFailure, RestartAlways, RestartNever:

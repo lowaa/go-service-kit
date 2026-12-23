@@ -196,6 +196,9 @@ func TestTheProcessGetsWhatTheAppGave(t *testing.T) {
 	r := newRig(t, "acme-awkward", `a b%h$x&<>`, func(s *servicekit.Service) {
 		s.Description = `100% "notes" \o/`
 		s.Args = args
+		// The binary's path can't have these, but a directory's can.
+		s.WorkingDir = filepath.Join(s.WorkingDir, `w\d "q" 'r'`)
+		require.NoError(t, os.Mkdir(s.WorkingDir, 0o700))
 		s.Env = append(s.Env, servicekit.EnvVar{Name: "AWKWARD", Value: value})
 		s.Systemd.RuntimeDirectory = "acme-awkward"
 		s.Systemd.PreserveRuntimeDirectory = true

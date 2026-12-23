@@ -1,0 +1,19 @@
+# Written by go-service-kit. Reinstall the service rather than editing this
+# file, which the next install replaces.
+[Unit]
+Description=Sample Gateway
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+ExecStart="/home/ada/.local/bin/sample-gateway" "serve" "--config" "/home/ada/gateway.yaml"
+WorkingDirectory=/home/ada/work
+Restart=always
+RestartSec=2500ms
+KillMode=control-group
+TimeoutStopSec=2s
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target

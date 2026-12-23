@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Written by go-service-kit. Reinstall the service rather than editing this
+     file, which the next install replaces. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.example.acme-notes</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/home/ada/go/bin/acme-notes</string>
+		<string>daemon</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>XDG_CONFIG_HOME</key>
+		<string>/home/ada/.config</string>
+		<key>PATH</key>
+		<string>/home/ada/go/bin:/usr/bin:/bin</string>
+	</dict>
+	<key>WorkingDirectory</key>
+	<string>/home/ada</string>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<key>ExitTimeOut</key>
+	<integer>65</integer>
+	<key>StandardOutPath</key>
+	<string>/home/ada/logs/daemon.log</string>
+	<key>StandardErrorPath</key>
+	<string>/home/ada/logs/daemon.log</string>
+</dict>
+</plist>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Written by go-service-kit. Reinstall the service rather than editing this
+     file, which the next install replaces. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>org.example.gateway</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/home/ada/.local/bin/sample-gateway</string>
+		<string>serve</string>
+		<string>--config</string>
+		<string>/home/ada/gateway.yaml</string>
+	</array>
+	<key>WorkingDirectory</key>
+	<string>/home/ada/work</string>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ThrottleInterval</key>
+	<integer>3</integer>
+	<key>ExitTimeOut</key>
+	<integer>2</integer>
+	<key>StandardOutPath</key>
+	<string>/home/ada/gateway.log</string>
+	<key>StandardErrorPath</key>
+	<string>/home/ada/gateway.log</string>
+</dict>
+</plist>

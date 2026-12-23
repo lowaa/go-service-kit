@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Written by go-service-kit. Reinstall the service rather than editing this
+     file, which the next install replaces. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.example.acme-notes</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/home/a b%h$x&amp;&lt;&gt;/go/bin/acme-notes</string>
+		<string></string>
+		<string>$HOME ${HOME} %h</string>
+		<string>a &#34;b&#34; &#39;c&#39; \d</string>
+		<string>;</string>
+		<string>--flag=&lt;&amp;&gt;</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>XDG_CONFIG_HOME</key>
+		<string>/home/a b%h$x&amp;&lt;&gt;/.config</string>
+		<key>PATH</key>
+		<string>/home/a b%h$x&amp;&lt;&gt;/go/bin:/usr/bin:/bin</string>
+		<key>AWKWARD</key>
+		<string>x=%h $HOME &#34;q&#34; &#39;r&#39; \s &lt;&amp;&gt; é\</string>
+	</dict>
+	<key>WorkingDirectory</key>
+	<string>/home/a b%h$x&amp;&lt;&gt;</string>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<false/>
+	<key>ExitTimeOut</key>
+	<integer>65</integer>
+	<key>StandardOutPath</key>
+	<string>/home/a b%h$x&amp;&lt;&gt;/logs/daemon.log</string>
+	<key>StandardErrorPath</key>
+	<string>/home/a b%h$x&amp;&lt;&gt;/logs/daemon.log</string>
+</dict>
+</plist>

@@ -1,0 +1,2 @@
+# Rendered by golden_test.go (go test -run Golden . -update), not written by hand.
+*.golden linguist-generated=true

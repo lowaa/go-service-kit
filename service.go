@@ -139,7 +139,9 @@ type Launchd struct {
 }
 
 // Manager installs, removes and controls one service. Every command it runs
-// is limited to the stop timeout plus a margin. Except for Install,
+// is limited to the stop timeout plus a margin. On macOS a reinstall, a Stop
+// and an Uninstall also wait, within that limit, until launchd has let go of
+// the old process. Except for Install,
 // Preflight, Status, UnitPath, RuntimeDir and Logs, every method returns
 // ErrNotInstalled when there is no unit or plist.
 type Manager interface {
@@ -260,7 +262,7 @@ func New(svc *Service, opts *Options) (Manager, error) {
 	}
 	h := *host
 	if h.OS == Darwin {
-		return &launchd{svc: s, host: &h, cmd: cmd}, nil
+		return &launchd{svc: s, host: &h, cmd: cmd, clock: realClock{}}, nil
 	}
 	return &systemd{svc: s, host: &h, cmd: cmd}, nil
 }

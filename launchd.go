@@ -10,14 +10,31 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // launchd is the macOS Manager: a per-user agent in the gui/<uid> domain.
 type launchd struct {
-	svc  *Service
-	host *Host
-	cmd  *commander
+	svc   *Service
+	host  *Host
+	cmd   *commander
+	clock clock
 }
+
+// launchdPoll is how often a wait on launchd looks again.
+const launchdPoll = 250 * time.Millisecond
+
+// launchctl's exit codes, which are errno values.
+const (
+	launchctlNoSuchProcess = 3
+	launchctlIOError       = 5
+	launchctlInProgress    = 36
+	// launchctlNoSuchService is the exit code `launchctl print` gives for
+	// a job that isn't loaded. Any other failure is an error, not "not
+	// loaded": Stop and Uninstall would otherwise report success over a
+	// running job.
+	launchctlNoSuchService = 113
+)
 
 // UnitPath is in ~/Library/LaunchAgents, where launchd loads the user's
 // agents from at login.
@@ -52,17 +69,30 @@ func (l *launchd) Install(ctx context.Context) (*Installed, error) {
 		return nil, err
 	}
 	// A loaded job keeps the plist it was bootstrapped with, so a
-	// reinstall boots the old one out first.
-	if err := l.bootout(ctx); err != nil {
+	// reinstall boots the old one out first. From then on a failure leaves
+	// the service off, and the error says so.
+	deadline := l.deadline()
+	booted, err := l.bootout(ctx, deadline)
+	if err != nil {
+		if booted {
+			err = l.notRunning(err, l.bootstrapCmd())
+		}
 		return nil, err
 	}
 	// enable clears a disable left by an earlier `launchctl disable`,
 	// which would otherwise make bootstrap refuse.
 	if _, err := l.cmd.must(ctx, "launchctl", "enable", l.target()); err != nil {
-		return nil, err
+		return nil, l.notRunning(err, l.bootstrapCmd())
 	}
-	if err := l.bootstrap(ctx); err != nil {
-		return nil, err
+	// launchd can still refuse a bootstrap just after the old job went
+	// (exit 5), so only then is it worth trying again. On a first install
+	// exit 5 is a real fault, and waiting would only hide it.
+	retryUntil := time.Time{}
+	if booted {
+		retryUntil = deadline
+	}
+	if err := l.bootstrap(ctx, retryUntil); err != nil {
+		return nil, l.notRunning(err, l.bootstrapCmd())
 	}
 	return &Installed{UnitPath: l.UnitPath(), Linger: LingerNotApplicable}, nil
 }
@@ -102,11 +132,18 @@ func (l *launchd) kickstart(ctx context.Context, flags ...string) error {
 		return err
 	}
 	if loaded == nil {
-		return l.bootstrap(ctx)
+		if err := l.bootstrap(ctx, time.Time{}); err != nil {
+			return l.notRunning(err, l.bootstrapCmd())
+		}
+		return nil
 	}
 	args := append(append([]string{"kickstart"}, flags...), l.target())
-	_, err = l.cmd.must(ctx, "launchctl", args...)
-	return err
+	// A plain kickstart of a running job does nothing, and -k kills it
+	// first, so a failed one has left the job off.
+	if _, err := l.cmd.must(ctx, "launchctl", args...); err != nil {
+		return l.notRunning(err, "launchctl kickstart "+l.target())
+	}
+	return nil
 }
 
 // Stop unloads the job: with KeepAlive set, killing it would only have
@@ -116,7 +153,8 @@ func (l *launchd) Stop(ctx context.Context) error {
 	if err := requireFile(l.UnitPath()); err != nil {
 		return err
 	}
-	return l.bootout(ctx)
+	_, err := l.bootout(ctx, l.deadline())
+	return err
 }
 
 // launchdState is the job's own state line. Only one tab deep: nested
@@ -150,11 +188,6 @@ func (l *launchd) Status(ctx context.Context) (*Status, error) {
 	return st, nil
 }
 
-// launchctlNoSuchService is the exit code `launchctl print` gives for a job
-// that isn't loaded. Any other failure is an error, not "not loaded": Stop
-// and Uninstall would otherwise report success over a running job.
-const launchctlNoSuchService = 113
-
 // print returns `launchctl print` for the job, or nil when it isn't loaded.
 func (l *launchd) print(ctx context.Context) (*Result, error) {
 	res, err := l.cmd.run(ctx, "launchctl", "print", l.target())
@@ -171,18 +204,76 @@ func (l *launchd) print(ctx context.Context) (*Result, error) {
 	}
 }
 
-func (l *launchd) bootstrap(ctx context.Context) error {
-	_, err := l.cmd.must(ctx, "launchctl", "bootstrap", l.domain(), l.UnitPath())
-	return err
+// bootstrap loads the job, trying again on exit 5 until retryUntil.
+func (l *launchd) bootstrap(ctx context.Context, retryUntil time.Time) error {
+	for {
+		res, err := l.cmd.run(ctx, "launchctl", "bootstrap", l.domain(), l.UnitPath())
+		if err != nil {
+			return err
+		}
+		if res.ExitCode == 0 {
+			return nil
+		}
+		failed := exitError(res, "launchctl", "bootstrap", l.domain(), l.UnitPath())
+		if res.ExitCode != launchctlIOError || !l.clock.Now().Before(retryUntil) {
+			return failed
+		}
+		if err := l.clock.Sleep(ctx, launchdPoll); err != nil {
+			return fmt.Errorf("%w (gave up retrying: %w)", failed, err)
+		}
+	}
 }
 
-func (l *launchd) bootout(ctx context.Context) error {
+// deadline is when a bootout and what follows it should be over: launchd
+// kills the job at its stop timeout, and the commands get their margin.
+func (l *launchd) deadline() time.Time { return l.clock.Now().Add(l.cmd.timeout) }
+
+// bootout unloads the job and returns once launchd no longer has it, or
+// fails at deadline. `launchctl bootout` itself returns while the job is
+// still stopping, and until it has gone a bootstrap fails. booted says
+// whether launchd took the bootout, so that the job is, or soon will be,
+// off.
+func (l *launchd) bootout(ctx context.Context, deadline time.Time) (booted bool, err error) {
 	loaded, err := l.print(ctx)
 	if err != nil || loaded == nil {
-		return err
+		return false, err
 	}
-	_, err = l.cmd.must(ctx, "launchctl", "bootout", l.target())
-	return err
+	res, err := l.cmd.run(ctx, "launchctl", "bootout", l.target())
+	if err != nil {
+		return false, err
+	}
+	switch res.ExitCode {
+	// Gone by itself since the print, or still on its way out.
+	case 0, launchctlNoSuchProcess, launchctlNoSuchService, launchctlInProgress:
+	default:
+		return false, exitError(res, "launchctl", "bootout", l.target())
+	}
+	return true, l.waitUnloaded(ctx, deadline)
+}
+
+func (l *launchd) waitUnloaded(ctx context.Context, deadline time.Time) error {
+	for {
+		loaded, err := l.print(ctx)
+		if err != nil || loaded == nil {
+			return err
+		}
+		if !l.clock.Now().Before(deadline) {
+			return fmt.Errorf("servicekit: launchd still has %s %s after its bootout", l.target(), l.cmd.timeout)
+		}
+		if err := l.clock.Sleep(ctx, launchdPoll); err != nil {
+			return fmt.Errorf("servicekit: waiting for launchd to let go of %s: %w", l.target(), err)
+		}
+	}
+}
+
+func (l *launchd) bootstrapCmd() string {
+	return "launchctl bootstrap " + l.domain() + " " + shellQuote(l.UnitPath())
+}
+
+// notRunning is err, saying that the service is left off and how to start
+// it: a person reads it, and an application may be in no state to.
+func (l *launchd) notRunning(err error, start string) error {
+	return fmt.Errorf("servicekit: the service is not running; start it with `%s`: %w", start, err)
 }
 
 // disabled reads the domain's disabled list, whose lines look like

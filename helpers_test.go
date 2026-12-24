@@ -23,6 +23,8 @@ type fixture struct {
 	host       *servicekit.Host
 	runner     *servicekittest.Runner
 	mgr        servicekit.Manager
+	// clock is the launchd Manager's, so its waits take no time.
+	clock *servicekit.FakeClock
 }
 
 // notes is a service with a control socket; its fixture has everything but
@@ -110,6 +112,9 @@ func (f *fixture) remake(t *testing.T) {
 	var err error
 	f.mgr, err = servicekit.New(f.svc, &servicekit.Options{Host: f.host, Runner: f.runner})
 	require.NoError(t, err)
+	if f.host.OS == servicekit.Darwin {
+		f.clock = servicekit.UseFakeClock(f.mgr)
+	}
 }
 
 func newInstalled(t *testing.T, goos string, b build) *fixture {

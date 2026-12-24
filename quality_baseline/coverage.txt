@@ -3,4 +3,4 @@
 
 . 96.1
 ./servicekittest 100.0
-total 96.4
+total 96.5

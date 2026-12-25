@@ -1,6 +1,6 @@
 # Per-package statement coverage (percent), ratcheted by `ratchet coverage`.
 # A score may rise; a fall of more than 0.1 points fails.
 
-. 96.1
+. 96.9
 ./servicekittest 100.0
-total 96.5
+total 97.2

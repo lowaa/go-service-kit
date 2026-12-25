@@ -39,6 +39,7 @@ The kit manages the service's lifecycle and reports whether it is installed, ena
 ## What to know
 
 - **The service doesn't see the user's shell profile.** Resolve paths when you install, and pass them in `Env`. `InstalledEnv` and `InstalledBinary` read them back, to spot a shell that has since come to differ.
+- **XDG base directories:** `NewXDGDirs` resolves `Config`, `Data`, `State` and `Cache`; `ResolveXDG` resolves one variable (such as `XDG_RUNTIME_DIR` with your own fallback) and reports whether the environment supplied it and any relative value it ignored. Unset, empty and relative values use the fallback, as the specification requires.
 - **No secrets in `Env`, `Args` or `Settings`.** They are written to a file in the user's home (mode 0600), and any process of the user's can ask systemd for them.
 - **Installing again is how a service is updated.** It rewrites the file and restarts the service. A changed `Name` or `Label` is another service: uninstall the old one first.
 - **Values are escaped, or refused.** What a unit or plist can't carry as given, such as a newline, is an error from `New`. Only `Systemd.Settings` values are written in systemd's own syntax.

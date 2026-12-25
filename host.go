@@ -37,9 +37,8 @@ func CurrentHost() (*Host, error) {
 		return nil, fmt.Errorf("servicekit: %w", err)
 	}
 	h := &Host{OS: runtime.GOOS, Home: home, UID: os.Getuid()}
-	// The XDG spec has a relative value ignored.
-	if c := os.Getenv("XDG_CONFIG_HOME"); filepath.IsAbs(c) {
-		h.ConfigHome = c
+	if c := ResolveXDG("XDG_CONFIG_HOME", nil, ""); c.FromEnv {
+		h.ConfigHome = c.Path
 	}
 	return h, nil
 }

@@ -136,6 +136,7 @@ func TestAFileTheKitCannotReadIsAnError(t *testing.T) {
 		"not XML":           {servicekit.Darwin, "bplist00"},
 		"no dict":           {servicekit.Darwin, "<plist></plist>"},
 		"odd values":        {servicekit.Darwin, "<plist><dict><key>EnvironmentVariables</key><dict><key>A</key><true/></dict></dict></plist>"},
+		"odd program":       {servicekit.Darwin, "<plist><dict><key>ProgramArguments</key><array><true/></array><key>EnvironmentVariables</key><dict><true/></dict></dict></plist>"},
 		"key with no value": {servicekit.Darwin, "<plist><dict><key>EnvironmentVariables</key><dict><key>A</key></dict></dict></plist>"},
 	} {
 		t.Run(name, func(t *testing.T) {

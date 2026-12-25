@@ -3,6 +3,7 @@ package servicekit_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -29,9 +30,12 @@ func TestNewRefusesWhatTheServiceManagerCannotCarry(t *testing.T) {
 	}{
 		"no name":                 {linux, func(s *svc) { s.Name = "" }, "the name must be"},
 		"path in the name":        {linux, func(s *svc) { s.Name = "../x" }, "the name must be"},
+		"name of 201 characters":  {linux, func(s *svc) { s.Name = strings.Repeat("x", 201) }, "the name must be"},
 		"suffixed name":           {linux, func(s *svc) { s.Name = "x.service" }, "leave out .service"},
 		"relative binary":         {linux, func(s *svc) { s.Binary = "acme" }, "binary must be an absolute path"},
 		"quote in the binary":     {linux, func(s *svc) { s.Binary = "/it's/acme" }, "quote or backslash"},
+		"double quote in binary":  {linux, func(s *svc) { s.Binary = `/a"b/acme` }, "quote or backslash"},
+		"backslash in the binary": {linux, func(s *svc) { s.Binary = `/a\b/acme` }, "quote or backslash"},
 		"relative working dir":    {linux, func(s *svc) { s.WorkingDir = "work" }, "working directory must be an absolute"},
 		"joining working dir":     {linux, func(s *svc) { s.WorkingDir = `/work\` }, "ends in a backslash"},
 		"padded description":      {linux, func(s *svc) { s.Description = " x" }, "outer space"},
@@ -51,11 +55,12 @@ func TestNewRefusesWhatTheServiceManagerCannotCarry(t *testing.T) {
 		"endless delay":           {linux, func(s *svc) { s.Restart.Delay = 25 * time.Hour }, "from 0 to"},
 		"unknown restart":         {linux, func(s *svc) { s.Restart.When = "sometimes" }, "unknown restart policy"},
 		"unknown kill mode":       {linux, func(s *svc) { s.Systemd.KillMode = "none" }, "unknown kill mode"},
-		"the kit's setting":       {linux, setting("ExecStart", "/bin/evil"), "the kit writes it"},
 		"setting with a newline":  {linux, setting("UMask", "0077\nExecStartPre=/bin/evil"), "control character"},
 		"setting that joins":      {linux, setting("UMask", `0077\`), "ends in a backslash"},
 		"setting with a bad name": {linux, setting("[Install]\nX", "y"), "setting name"},
 		"no label":                {darwin, func(s *svc) { s.Launchd.Label = "" }, "launchd label must be"},
+		"label out of its folder": {darwin, func(s *svc) { s.Launchd.Label = "../x" }, "launchd label must be"},
+		"path in the label":       {darwin, func(s *svc) { s.Launchd.Label = "a/b" }, "launchd label must be"},
 		"no log file":             {darwin, func(s *svc) { s.Launchd.LogFile = "" }, "log file must be an absolute"},
 		"newline in the log file": {darwin, func(s *svc) { s.Launchd.LogFile = "/a\nb" }, "control character"},
 	} {
@@ -67,6 +72,34 @@ func TestNewRefusesWhatTheServiceManagerCannotCarry(t *testing.T) {
 			require.ErrorContains(t, err, tc.want)
 		})
 	}
+}
+
+// The names are spelt out, so dropping one from the kit's list fails here.
+func TestNewRefusesASettingTheKitWrites(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{
+		"Type", "ExecStart", "WorkingDirectory", "Environment",
+		"Restart", "RestartSec", "KillMode", "TimeoutStopSec", "TimeoutSec",
+		"RuntimeDirectory", "RuntimeDirectoryMode", "RuntimeDirectoryPreserve",
+		"StandardOutput", "StandardError",
+		"StartLimitInterval", "StartLimitBurst",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := notes("/h")
+			s.Systemd.Settings = []servicekit.Setting{{Name: name, Value: "1"}}
+			_, err := servicekit.New(s, &servicekit.Options{Host: &servicekit.Host{OS: servicekit.Linux, Home: "/h"}})
+			require.ErrorContains(t, err, name+" can't be a further setting")
+		})
+	}
+}
+
+func TestNewTakesANameOf200Characters(t *testing.T) {
+	t.Parallel()
+	s := notes("/h")
+	s.Name = strings.Repeat("x", 200)
+	_, err := servicekit.New(s, &servicekit.Options{Host: &servicekit.Host{OS: servicekit.Linux, Home: "/h"}})
+	require.NoError(t, err)
 }
 
 func TestNewRefusesAHostItCannotUse(t *testing.T) {
@@ -164,4 +197,16 @@ func TestNewCopiesTheService(t *testing.T) {
 	_, err := f.mgr.Install(t.Context())
 	require.NoError(t, err)
 	assert.NotContains(t, readFile(t, f.mgr.UnitPath()), "ExecStartPre")
+}
+
+// New copies the host too, so the unit stays where it was installed.
+func TestNewCopiesTheHost(t *testing.T) {
+	t.Parallel()
+	for _, goos := range []string{servicekit.Linux, servicekit.Darwin} {
+		f := newFixture(t, goos, notes)
+		unit, runtimeDir := f.mgr.UnitPath(), f.mgr.RuntimeDir()
+		*f.host = servicekit.Host{OS: goos, Home: "/other", UID: 1, ConfigHome: "/other/config", RuntimeRoot: "/other/run"}
+		assert.Equal(t, unit, f.mgr.UnitPath())
+		assert.Equal(t, runtimeDir, f.mgr.RuntimeDir())
+	}
 }

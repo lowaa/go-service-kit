@@ -43,6 +43,27 @@ func TestSystemdInstallWritesTheUnitAndRestartsIt(t *testing.T) {
 	assert.Len(t, entries, 1, "no temporary file is left")
 }
 
+func TestSystemdRuntimeDirIsUnderTheHostsRuntimeRoot(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, servicekit.Linux, notes)
+	f.host.RuntimeRoot = "/srv/run"
+	f.remake(t)
+	assert.Equal(t, "/srv/run/1000/acme-notes", f.mgr.RuntimeDir())
+}
+
+func TestAFailedWriteLeavesNoTemporaryFile(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, servicekit.Linux, notes)
+	// A directory in the unit's place, which the rename can't replace.
+	require.NoError(t, os.MkdirAll(f.mgr.UnitPath(), 0o700))
+	_, err := f.mgr.Install(t.Context())
+	require.ErrorContains(t, err, "writing "+f.mgr.UnitPath())
+	entries, err := os.ReadDir(filepath.Dir(f.mgr.UnitPath()))
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	assert.Equal(t, filepath.Base(f.mgr.UnitPath()), entries[0].Name())
+}
+
 func TestSystemdInstallStopsAtAFailingCommand(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, servicekit.Linux, notes)
@@ -135,6 +156,14 @@ func TestSystemdUninstallKeepsTheUnitOfAServiceItCouldNotStop(t *testing.T) {
 	f.runner.Answer("systemctl --user disable --now acme-notes.service", &servicekit.Result{ExitCode: 1, Stderr: "Job failed"})
 	require.ErrorContains(t, f.mgr.Uninstall(t.Context()), "Job failed")
 	assert.FileExists(t, f.mgr.UnitPath())
+}
+
+func TestSystemdUninstallReportsAFailedReload(t *testing.T) {
+	t.Parallel()
+	f := newInstalled(t, servicekit.Linux, notes)
+	f.runner.Answer("systemctl --user daemon-reload", &servicekit.Result{ExitCode: 1, Stderr: "No medium found"})
+	require.ErrorContains(t, f.mgr.Uninstall(t.Context()), "No medium found")
+	assert.NoFileExists(t, f.mgr.UnitPath())
 }
 
 func TestSystemdStatus(t *testing.T) {

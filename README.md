@@ -51,7 +51,7 @@ The kit manages the service's lifecycle and reports whether it is installed, ena
 
 ## Tested on
 
-The suite installs, restarts, crashes and uninstalls a real service under systemd in a container. launchd is covered by the rendered plists and the commands issued, and by `e2e/macos/reinstall.sh`, which a person runs on a Mac: it reinstalls a throwaway agent over its running self 20 times and fails if any reinstall left it off.
+The suite installs, restarts, crashes and uninstalls a real service under systemd in a container. launchd is covered by the rendered plists and the commands issued, and by `e2e/macos/reinstall.sh`, which a person runs on a Mac: it reinstalls a throwaway agent over its running self, or with `-mode stop-start` stops and starts it, 20 times by default and fails if any round left it off.
 
 `CONTRIBUTING.md` covers the tests and checks.
 

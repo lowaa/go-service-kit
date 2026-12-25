@@ -1,6 +1,7 @@
 // Command soak reinstalls a throwaway launchd agent over its running self,
-// again and again, on a real Mac, and says whether each reinstall left it
-// running. reinstall.sh builds and runs it. `soak serve` is the agent.
+// or stops and starts it, again and again, on a real Mac, and says whether
+// each round left it running. reinstall.sh builds and runs it. `soak serve`
+// is the agent.
 package main
 
 import (
@@ -36,15 +37,20 @@ func main() {
 		}
 		return
 	}
-	n := flag.Int("n", 20, "reinstalls")
+	mode := flag.String("mode", "reinstall", "reinstall or stop-start")
+	n := flag.Int("n", 20, "rounds")
 	stopDelay := flag.Duration("stop-delay", 2*time.Second, "how long the agent takes to stop after SIGTERM")
 	verbose := flag.Bool("v", false, "log every launchctl command")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if *mode != "reinstall" && *mode != "stop-start" {
+		fmt.Fprintln(os.Stderr, "soak: -mode must be reinstall or stop-start")
+		os.Exit(2)
+	}
 	s, err := newSoak(*stopDelay, *verbose)
 	if err == nil {
-		err = s.run(ctx, *n)
+		err = s.run(ctx, *mode, *n)
 		if cerr := s.Close(); err == nil {
 			err = cerr
 		}
@@ -126,22 +132,22 @@ func newSoak(stopDelay time.Duration, verbose bool) (*soak, error) {
 
 func (s *soak) pidFile() string { return filepath.Join(s.dir, "pid") }
 
-func (s *soak) run(ctx context.Context, n int) error {
+func (s *soak) run(ctx context.Context, mode string, n int) error {
 	if _, err := s.mgr.Install(ctx); err != nil {
 		return fmt.Errorf("the first install: %w", err)
 	}
 	if _, err := s.waitUp(ctx, ""); err != nil {
 		return fmt.Errorf("the first install: %w", err)
 	}
+	noun := "reinstalls"
+	if mode == "stop-start" {
+		noun = "stop/starts"
+	}
 	failed := 0
 	for i := 1; i <= n && ctx.Err() == nil; i++ {
 		old := s.pid()
 		began := time.Now()
-		_, err := s.mgr.Install(ctx)
-		var pid string
-		if err == nil {
-			pid, err = s.waitUp(ctx, old)
-		}
+		pid, err := s.round(ctx, mode, old)
 		took := time.Since(began).Round(100 * time.Millisecond)
 		if err == nil {
 			_, _ = fmt.Fprintf(s.out, "%2d/%d ok in %s (pid %s -> %s)\n", i, n, took, old, pid)
@@ -160,11 +166,30 @@ func (s *soak) run(ctx context.Context, n int) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(s.out, "%d of %d reinstalls left the service running\n", n-failed, n)
+	_, _ = fmt.Fprintf(s.out, "%d of %d %s left the service running\n", n-failed, n, noun)
 	if failed > 0 {
-		return fmt.Errorf("%d of %d reinstalls failed", failed, n)
+		return fmt.Errorf("%d of %d %s failed", failed, n, noun)
 	}
 	return nil
+}
+
+// round runs one reinstall or stop/start and waits for the new process.
+func (s *soak) round(ctx context.Context, mode, old string) (string, error) {
+	var err error
+	switch mode {
+	case "reinstall":
+		_, err = s.mgr.Install(ctx)
+	case "stop-start":
+		if err = s.mgr.Stop(ctx); err == nil {
+			err = s.mgr.Start(ctx)
+		}
+	default:
+		return "", fmt.Errorf("unknown mode %q", mode)
+	}
+	if err != nil {
+		return "", err
+	}
+	return s.waitUp(ctx, old)
 }
 
 func (s *soak) pid() string {

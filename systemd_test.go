@@ -221,3 +221,12 @@ func TestSystemdStatusReportsSystemctlItselfFailing(t *testing.T) {
 		require.ErrorContains(t, err, "not found")
 	}
 }
+
+func TestUnescape(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		``: ``, `a b`: `a b`, `a\"b`: `a"b`, `\\`: `\`, `\\\"`: `\"`, `\\n`: `\n`, `a\`: `a\`, `é\é`: `éé`,
+	} {
+		assert.Equal(t, want, servicekit.Unescape(in), in)
+	}
+}

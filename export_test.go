@@ -12,7 +12,12 @@ type FakeClock struct {
 	start time.Time
 	now   time.Time
 	naps  int
+	// sleeps counts the refused ones too.
+	sleeps int
 }
+
+// maxSleeps is far more than any wait here needs.
+const maxSleeps = 10_000
 
 // UseFakeClock puts a FakeClock in m, a launchd Manager.
 func UseFakeClock(m Manager) *FakeClock {
@@ -27,12 +32,17 @@ func (c *FakeClock) Now() time.Time {
 	return c.now
 }
 
+// Sleep panics in a wait that never ends. It takes no time, so the fake runner
+// would record calls until the machine is out of memory, before any timeout.
 func (c *FakeClock) Sleep(ctx context.Context, d time.Duration) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.sleeps++; c.sleeps > maxSleeps {
+		panic("servicekit: a wait on the fake clock never ends")
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	c.now = c.now.Add(d)
 	c.naps++
 	return nil
@@ -56,3 +66,6 @@ const LaunchdPoll = launchdPoll
 
 // ShellQuote is shellQuote.
 var ShellQuote = shellQuote
+
+// Unescape is unescape.
+var Unescape = unescape

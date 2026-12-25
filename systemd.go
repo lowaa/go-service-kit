@@ -251,14 +251,21 @@ func systemdUnquote(v string) (string, error) {
 	return strings.ReplaceAll(unescape(v[1:len(v)-1]), "%%", "%"), nil
 }
 
-// unescape drops the backslash before each escaped character.
+// unescape drops the backslash before each escaped character. One that ends
+// v escapes nothing, and stays.
 func unescape(v string) string {
 	var b strings.Builder
-	for i := 0; i < len(v); i++ {
-		if v[i] == '\\' && i+1 < len(v) {
-			i++
+	escaped := false
+	for _, c := range []byte(v) {
+		if c == '\\' && !escaped {
+			escaped = true
+			continue
 		}
-		b.WriteByte(v[i])
+		b.WriteByte(c)
+		escaped = false
+	}
+	if escaped {
+		b.WriteByte('\\')
 	}
 	return b.String()
 }
